@@ -1,0 +1,50 @@
+import pandas as pd
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+
+# Sample function for ETL pipeline
+def etl_pipeline(input_csv, output_csv):
+    # Step 1: Load data
+    df = pd.read_csv(input_csv)
+
+    # Step 2: Identify columns by type
+    numeric_features = df.select_dtypes(include=['int64', 'float64']).columns.tolist()
+    categorical_features = df.select_dtypes(include=['object']).columns.tolist()
+
+    # Step 3: Create preprocessing pipelines for numeric and categorical data
+    numeric_transformer = Pipeline(steps=[
+        ('imputer', SimpleImputer(strategy='mean')),       # Fill missing numeric with mean
+        ('scaler', StandardScaler())                        # Standardize numeric features
+    ])
+
+    categorical_transformer = Pipeline(steps=[
+        ('imputer', SimpleImputer(strategy='most_frequent')),  # Fill missing categorical with mode
+        ('onehot', OneHotEncoder(handle_unknown='ignore'))     # One-hot encode categorical features
+    ])
+
+    # Step 4: Combine transformations
+    preprocessor = ColumnTransformer(
+        transformers=[
+            ('num', numeric_transformer, numeric_features),
+            ('cat', categorical_transformer, categorical_features)
+        ])
+
+    # Step 5: Fit and transform data
+    df_processed = preprocessor.fit_transform(df)
+
+    # Step 6: Convert processed data back to DataFrame
+    # Get transformed feature names
+    cat_cols = preprocessor.named_transformers_['cat']['onehot'].get_feature_names_out(categorical_features)
+    all_features = numeric_features + list(cat_cols)
+    df_final = pd.DataFrame(df_processed.toarray() if hasattr(df_processed, "toarray") else df_processed,
+                            columns=all_features)
+
+    # Step 7: Save processed data
+    df_final.to_csv(output_csv, index=False)
+    print(f"Processed data saved to {output_csv}")
+
+# Example usage
+if __name__ == "__main__":
+    etl_pipeline('input_data.csv', 'processed_data.csv')
